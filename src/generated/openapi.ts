@@ -185,6 +185,46 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email an invoice
+         * @description Emails an issued document (invoice, invoice-receipt, simplified invoice, credit or debit note, receipt) to the customer, like the app's "Send" button: the email comes from FIZ on the company's behalf and replies go to the company's contact email. Depending on the company's sharing settings, the customer's email carries a link to the document or the PDF attached; the company's copy always carries the PDF. Issued or paid documents only; not drafts, cancelled documents or documents imported from the AT or a SAF-T file. The same document cannot be sent to the same address again within 60 seconds (429). Not available in the sandbox (403): the sandbox sends no email.
+         */
+        post: operations["InvoicesController_sendEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an invoice's emails
+         * @description Every email sent with this document, newest first: sends of the document (through the API or the app) and overdue payment reminders, each with its delivery status.
+         */
+        get: operations["InvoicesController_getEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{id}/pdf": {
         parameters: {
             query?: never;
@@ -1574,7 +1614,7 @@ export type components = {
              */
             summary?: components["schemas"]["InvoiceSummaryInputDto"];
             /**
-             * @description Payment (optional). Only allowed for the INVOICE_RECEIPT and SIMPLIFIED_INVOICE types.
+             * @description Payment (optional on a draft, required before issuing). Only allowed for the INVOICE_RECEIPT and SIMPLIFIED_INVOICE types.
              * @example {
              *       "method": "mbWay",
              *       "date": "2025-11-04T07:00:00.000Z"
@@ -1830,7 +1870,7 @@ export type components = {
              */
             taxPointDate?: string | null;
             /**
-             * @description Payment
+             * @description Payment (optional on a draft, required before issuing). Only allowed for the INVOICE_RECEIPT and SIMPLIFIED_INVOICE types.
              * @example {
              *       "method": "mbWay",
              *       "date": "2025-11-04T07:00:00.000Z"
@@ -2132,6 +2172,120 @@ export type components = {
             canceledAt: string | null;
             /** @description AT synchronization status */
             syncWithAt: components["schemas"]["SyncWithAtDto"] | (never | null);
+        };
+        SendInvoiceEmailDto: {
+            /**
+             * @description The customer's address for this send. If omitted, the customer email on the document is used or, when the document has none, the one on the customer record. When the document has no customer email, this address is also saved on the customer record (except Consumidor final). The addresses of this send become the default recipients of FIZ's payment reminders for this document.
+             * @example faturas@cliente.pt
+             */
+            customerEmail?: string;
+            /**
+             * @description Further customer addresses that receive the document (up to 4). If omitted, the additional addresses saved on the document's customer are used; [] sends to none. Needs a plan with several emails per customer: without it only customerEmail receives it.
+             * @example [
+             *       "contabilidade@cliente.pt"
+             *     ]
+             */
+            additionalEmails?: string[];
+            /**
+             * @description Send the document to the customer. Default true.
+             * @default true
+             * @example true
+             */
+            sendToCustomer?: boolean;
+            /**
+             * @description Also send a copy to the company's contact email. Default false.
+             * @default false
+             * @example false
+             */
+            sendToIssuer?: boolean;
+            /** @description ID of the PDF template of the document sent. If omitted, the company's default template is used. */
+            templateId?: string;
+        };
+        /**
+         * @description CUSTOMER: one of the customer's addresses; ISSUER: the company's copy
+         * @enum {string}
+         */
+        EmailRecipientType: "CUSTOMER" | "ISSUER";
+        /**
+         * @description Delivery status: PENDING or SENT on its way out, DELIVERED once the recipient's server accepted it, BOUNCED if it came back, FAILED if it never left
+         * @enum {string}
+         */
+        EmailDeliveryStatus: "PENDING" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+        /**
+         * @description Why a send FAILED. SPAM_REPORTED: the recipient marked an earlier email as spam and receives no more documents at this address
+         * @enum {string}
+         */
+        EmailFailureCategory: "GENERIC" | "SPAM_REPORTED";
+        /**
+         * @description Set on an overdue payment reminder sent to the customer (FIRST: three days after the due date; REPEAT: after the company said the payment did not arrive); null on a send of the document
+         * @enum {string}
+         */
+        ClientPaymentReminderKind: "FIRST" | "REPEAT";
+        InvoiceEmailDeliveryDto: {
+            /**
+             * @description Delivery ID
+             * @example 6950c3f2a1b2c3d4e5f60718
+             */
+            id: string;
+            /**
+             * @description Recipient address
+             * @example faturas@cliente.pt
+             */
+            recipientEmail: string;
+            /**
+             * @description CUSTOMER: one of the customer's addresses; ISSUER: the company's copy
+             * @example CUSTOMER
+             */
+            recipientType: components["schemas"]["EmailRecipientType"];
+            /**
+             * @description Delivery status: PENDING or SENT on its way out, DELIVERED once the recipient's server accepted it, BOUNCED if it came back, FAILED if it never left
+             * @example SENT
+             */
+            status: components["schemas"]["EmailDeliveryStatus"];
+            /**
+             * @description When it was sent
+             * @example 2026-12-03T18:20:00.000Z
+             */
+            sentAt: string;
+            /**
+             * @description When the recipient's server accepted the email
+             * @example 2026-12-03T18:20:04.000Z
+             */
+            deliveredAt: string | null;
+            /**
+             * @description When the email bounced
+             * @example null
+             */
+            bouncedAt: string | null;
+            /**
+             * @description When the send failed
+             * @example null
+             */
+            failedAt: string | null;
+            /**
+             * @description Why a send FAILED. SPAM_REPORTED: the recipient marked an earlier email as spam and receives no more documents at this address
+             * @example null
+             */
+            failureCategory: components["schemas"]["EmailFailureCategory"] | (never | null);
+            /**
+             * @description Set on an overdue payment reminder sent to the customer (FIRST: three days after the due date; REPEAT: after the company said the payment did not arrive); null on a send of the document
+             * @example null
+             */
+            paymentReminder: components["schemas"]["ClientPaymentReminderKind"] | (never | null);
+        };
+        SendInvoiceEmailResponseDto: {
+            /**
+             * @description Unique invoice identifier
+             * @example 6900afc7e9a04d2adc897c68
+             */
+            id: string;
+            /**
+             * @description Document number
+             * @example FR FIZ2026/336
+             */
+            number: string | null;
+            /** @description The deliveries FIZ recorded for this request, one per address. An address missing here does not prove the email did not go out: do not resend on that ground alone (see GET /invoices/{id}/emails). Additional addresses receive the document only on a plan with several emails per customer. null when the send happened but the records could not be read. */
+            deliveries: components["schemas"]["InvoiceEmailDeliveryDto"][] | null;
         };
         DownloadInvoicePdfResponseDto: {
             /**
@@ -5822,6 +5976,186 @@ export interface operations {
             };
             /** @description The idempotency key was already used with a different request body */
             422: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_sendEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional idempotency key, recommended for safely retrying writes (a UUID, say). Retrying the request with the same key returns the original response instead of executing it again. At most 128 printable ASCII characters. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SendInvoiceEmailDto"];
+            };
+        };
+        responses: {
+            /** @description Email sent */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendInvoiceEmailResponseDto"];
+                };
+            };
+            /** @description The document cannot be emailed (draft, cancelled, imported), the customer has no email and no customerEmail was given, or invalid data */
+            400: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The recipient marked an earlier email as spam (EMAIL_RECIPIENT_SUPPRESSED), or a sandbox key */
+            403: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A request with this idempotency key is still being processed, or the outcome of the first attempt is unknown */
+            409: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The idempotency key was already used with a different request body */
+            422: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The email provider refused the send to at least one recipient (EMAIL_SEND_FAILED) */
+            502: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_getEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document's emails */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEmailDeliveryDto"][];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
                 headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
                     "X-Request-Id"?: string;

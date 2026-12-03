@@ -93,6 +93,11 @@ export const OPERATIONS = {
     "path": "/invoices/{id}",
     "idempotent": false
   },
+  "InvoicesController_getEmails": {
+    "method": "GET",
+    "path": "/invoices/{id}/emails",
+    "idempotent": false
+  },
   "InvoicesController_getPdf": {
     "method": "GET",
     "path": "/invoices/{id}/pdf",
@@ -106,6 +111,11 @@ export const OPERATIONS = {
   "InvoicesController_pay": {
     "method": "POST",
     "path": "/invoices/{id}/pay",
+    "idempotent": true
+  },
+  "InvoicesController_sendEmail": {
+    "method": "POST",
+    "path": "/invoices/{id}/email",
     "idempotent": true
   },
   "InvoicesController_update": {
