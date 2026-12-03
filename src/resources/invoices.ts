@@ -60,6 +60,26 @@ export class Invoices extends Resource {
     return this.client.call('InvoicesController_cancel', { path: { id }, body }, options);
   }
 
+  /**
+   * Emails an issued or paid document to its customer, as the app's Send
+   * button does, with a copy to the company. Without `customerEmail` it goes
+   * to the address on the document or, failing that, on the customer record.
+   * **An email cannot be recalled**: confirm the recipients first. The same
+   * document cannot go to the same address again within 60 seconds
+   * (`FizRateLimitError`, code `EMAIL_RATE_LIMITED`). Not available with a
+   * sandbox key. `deliveries` lists what was recorded for this send; an
+   * address missing from it is not proof the email did not go out, so check
+   * `listEmails` before sending again.
+   */
+  sendEmail(id: string, body: RequestBody<'InvoicesController_sendEmail'> = {}, options?: RequestOptions) {
+    return this.client.call('InvoicesController_sendEmail', { path: { id }, body }, options);
+  }
+
+  /** Every email sent with the document, newest first, with its delivery status. */
+  listEmails(id: string, options?: RequestOptions) {
+    return this.client.call('InvoicesController_getEmails', { path: { id } }, options);
+  }
+
   /** Link to the document's PDF. Use `downloadPdf` for the bytes. */
   pdf(id: string, query?: QueryParams<'InvoicesController_getPdf'>, options?: RequestOptions) {
     return this.client.call('InvoicesController_getPdf', { path: { id }, query }, options);
