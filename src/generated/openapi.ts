@@ -4179,6 +4179,46 @@ export type components = {
                     email: string | null;
                 } | null;
             } | null;
+            /** @description How the client can pay the invoice online now (ifthenpay), to put into your own messages. Set on an issued euro invoice or debit note that still owes something, when the company has ifthenpay set up and the client has not said they already paid; null when nothing can be offered. Each part can be null on its own: a company may have only the Multibanco key or only the gateway key. The reference and the link are created right after issuing and may take a few seconds to appear. */
+            onlinePayment: {
+                /**
+                 * @description The ifthenpay payment link (MB WAY, Multibanco…), the same one as the PDF’s QR code. Null when there is no valid link: expired, asking for more than is owed, or no gateway key.
+                 * @example https://gateway.ifthenpay.com/?token=…
+                 */
+                paymentUrl: string | null;
+                /**
+                 * @description Methods the payment page offers (MB = Multibanco). Empty when unknown or without a link.
+                 * @example [
+                 *       "MB",
+                 *       "MBWAY"
+                 *     ]
+                 */
+                methods: ("MB" | "MBWAY" | "PAYSHOP")[];
+                /** @description The Multibanco reference, the same one printed on the PDF. Null when there is none, it expired, or it no longer matches what is owed (for example after a partial payment). */
+                multibanco: {
+                    /**
+                     * @description Entity
+                     * @example 12345
+                     */
+                    entity: string;
+                    /**
+                     * @description Reference
+                     * @example 123456789
+                     */
+                    reference: string;
+                    /**
+                     * @description Amount to pay, in euros
+                     * @example 45.5
+                     */
+                    amount: number;
+                    /**
+                     * Format: date-time
+                     * @description The reference’s expiry; null when it has none.
+                     * @example 2025-11-30T00:00:00.000Z
+                     */
+                    expiryDate: string | null;
+                } | null;
+            } | null;
         };
         InvoiceResponseDto: {
             /** @example 68483e978073231c3947077c */
@@ -4369,6 +4409,46 @@ export type components = {
                  * @example 2025-10-30T10:41:53.097Z
                  */
                 date: string | null;
+            } | null;
+            /** @description How the client can pay the invoice online now (ifthenpay), to put into your own messages. Set on an issued euro invoice or debit note that still owes something, when the company has ifthenpay set up and the client has not said they already paid; null when nothing can be offered. Each part can be null on its own: a company may have only the Multibanco key or only the gateway key. The reference and the link are created right after issuing and may take a few seconds to appear. */
+            onlinePayment: {
+                /**
+                 * @description The ifthenpay payment link (MB WAY, Multibanco…), the same one as the PDF’s QR code. Null when there is no valid link: expired, asking for more than is owed, or no gateway key.
+                 * @example https://gateway.ifthenpay.com/?token=…
+                 */
+                paymentUrl: string | null;
+                /**
+                 * @description Methods the payment page offers (MB = Multibanco). Empty when unknown or without a link.
+                 * @example [
+                 *       "MB",
+                 *       "MBWAY"
+                 *     ]
+                 */
+                methods: ("MB" | "MBWAY" | "PAYSHOP")[];
+                /** @description The Multibanco reference, the same one printed on the PDF. Null when there is none, it expired, or it no longer matches what is owed (for example after a partial payment). */
+                multibanco: {
+                    /**
+                     * @description Entity
+                     * @example 12345
+                     */
+                    entity: string;
+                    /**
+                     * @description Reference
+                     * @example 123456789
+                     */
+                    reference: string;
+                    /**
+                     * @description Amount to pay, in euros
+                     * @example 45.5
+                     */
+                    amount: number;
+                    /**
+                     * Format: date-time
+                     * @description The reference’s expiry; null when it has none.
+                     * @example 2025-11-30T00:00:00.000Z
+                     */
+                    expiryDate: string | null;
+                } | null;
             } | null;
             qrCode: {
                 url: string | null;
