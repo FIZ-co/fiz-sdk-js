@@ -254,6 +254,20 @@ describe('retries', () => {
     expect(requests[1]!.headers['idempotency-key']).toBe(requests[0]!.headers['idempotency-key']);
   });
 
+  it('throws a 429 that carries an API error code instead of repeating it', async () => {
+    vi.useFakeTimers();
+    const { fiz, requests } = mockFiz([
+      { status: 429, body: { statusCode: 429, message: 'sent moments ago', code: 'EMAIL_RATE_LIMITED' } },
+      { status: 409, body: { statusCode: 409, message: 'outcome unknown' } },
+    ]);
+    const result = fiz.invoices.sendEmail('inv1').catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    const error = await result;
+    expect(error).toBeInstanceOf(FizRateLimitError);
+    expect(error).toMatchObject({ code: 'EMAIL_RATE_LIMITED' });
+    expect(requests).toHaveLength(1);
+  });
+
   it('does not wait out a Retry-After longer than a minute', async () => {
     const { fiz, requests } = mockFiz([
       { status: 429, body: { statusCode: 429, message: 'slow down' }, headers: { 'retry-after': '3600' } },

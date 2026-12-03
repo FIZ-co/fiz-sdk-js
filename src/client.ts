@@ -263,7 +263,7 @@ export class FizClient {
         !canRetry ||
         // Waiting less than the server asked would only earn another refusal.
         (retryAfter !== undefined && retryAfter > MAX_RETRY_AFTER_MS) ||
-        !shouldRetry(response.status, operation.method, idempotencyKey, retryAfter)
+        !shouldRetry(response.status, operation.method, idempotencyKey, retryAfter, error.code)
       ) {
         throw error;
       }
@@ -351,7 +351,11 @@ export class FizClient {
 
 /**
  * Which failed responses are retried, following the API's idempotency rules:
- *  - 429: refused before the request ran.
+ *  - 429: refused before the request ran (a rate limit in front of the API).
+ *    A 429 that carries a `code` is the API's own answer to this request
+ *    (EMAIL_RATE_LIMITED: the document went to that address moments ago), so
+ *    it is thrown: on a keyed write the key is already spent, and a repeat
+ *    would only turn it into a 409.
  *  - 409 with Retry-After on a keyed write: the first attempt is still
  *    running; the same key returns its result once done. A 409 without
  *    Retry-After means the outcome is unknown and must not be retried blindly.
@@ -363,8 +367,9 @@ function shouldRetry(
   method: string,
   idempotencyKey: string | undefined,
   retryAfter: number | undefined,
+  code: string | undefined,
 ): boolean {
-  if (status === 429) return true;
+  if (status === 429) return code === undefined;
   if (status === 409) return idempotencyKey !== undefined && retryAfter !== undefined;
   if (status === 502 || status === 503 || status === 504) return method === 'GET';
   return false;
