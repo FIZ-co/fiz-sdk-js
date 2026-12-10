@@ -1027,7 +1027,7 @@ export type components = {
              */
             unitPrice?: number;
             /**
-             * @description Unit price including VAT for this line (optional), instead of unitPrice. Converted to the price before VAT at the item's VAT rate, without rounding, so the VAT-inclusive total matches to the cent. Like unitPrice, it applies to this document only. Cannot be combined with an amount discount (discountType=AMOUNT), which is before VAT: use a percentage discount.
+             * @description Unit price including VAT for this line (optional), instead of unitPrice. Converted to the price before VAT at the line's VAT rate (the item's, or the one vatRate/vatTerritory state), without rounding, so the VAT-inclusive total matches to the cent. Like unitPrice, it applies to this document only. Cannot be combined with an amount discount (discountType=AMOUNT), which is before VAT: use a percentage discount.
              * @example 3.47
              */
             unitPriceWithVat?: number;
@@ -1057,6 +1057,23 @@ export type components = {
              * @example 25
              */
             withholdingTaxPercent?: number;
+            /**
+             * @description This line's VAT category (optional): replaces the item's on this document only; the catalogue item is not changed. If omitted, the line follows the item. The rate (taxRate) is derived from the category and the territory. With EXEMPT, send vatExemptionReason. Not available on OSS items (ossCountry). On a line with automatic VAT, the category given makes this line manual.
+             * @example EXEMPT
+             * @enum {string}
+             */
+            vatRate?: "EXEMPT" | "INTERMEDIATE" | "NORMAL" | "REDUCED";
+            /**
+             * @description This line's VAT exemption reason (code M01 to M99), only with vatRate=EXEMPT. Required when the line becomes exempt and the item has no reason of its own. Example: M01 for expenses paid in the name and on behalf of the client (art. 16(6)(c) CIVA). Takes the codes FIZ offers for the document's customer and the item's type; any other code (e.g. M16 to a Portuguese customer, reverse charge to a customer without a NIF) is refused with 400 before the document is saved.
+             * @example M01
+             */
+            vatExemptionReason?: string;
+            /**
+             * @description This line's VAT territory (optional): CONTINENTAL, MADEIRA or AZORES. Bills the line at that territory's rate, on this document only. If omitted, the line follows the item's territory.
+             * @example MADEIRA
+             * @enum {string}
+             */
+            vatTerritory?: "CONTINENTAL" | "MADEIRA" | "AZORES";
         };
         InvoiceSummaryInputDto: {
             /**
@@ -1169,13 +1186,20 @@ export type components = {
              */
             notes?: string;
             /**
-             * @description List of invoice items
+             * @description List of invoice items. Each line references a catalogue item; price, discount, withholding and VAT can be set per line, for this document only. The example combines a taxed service and expenses paid on the client's behalf, exempt under M01.
              * @example [
              *       {
              *         "id": "68483e978073231c3947077c",
              *         "quantity": 1,
              *         "discountType": "PERCENT",
              *         "discountPercent": 10
+             *       },
+             *       {
+             *         "id": "68483e978073231c3947077d",
+             *         "quantity": 1,
+             *         "unitPrice": 35,
+             *         "vatRate": "EXEMPT",
+             *         "vatExemptionReason": "M01"
              *       }
              *     ]
              */
@@ -1707,13 +1731,20 @@ export type components = {
              */
             notes?: string;
             /**
-             * @description List of invoice items
+             * @description List of invoice items. Each line references a catalogue item; price, discount, withholding and VAT can be set per line, for this document only. The example combines a taxed service and expenses paid on the client's behalf, exempt under M01.
              * @example [
              *       {
              *         "id": "68483e978073231c3947077c",
              *         "quantity": 1,
              *         "discountType": "PERCENT",
              *         "discountPercent": 10
+             *       },
+             *       {
+             *         "id": "68483e978073231c3947077d",
+             *         "quantity": 1,
+             *         "unitPrice": 35,
+             *         "vatRate": "EXEMPT",
+             *         "vatExemptionReason": "M01"
              *       }
              *     ]
              */
