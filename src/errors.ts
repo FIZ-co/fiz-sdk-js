@@ -26,6 +26,18 @@ export class FizApiError extends FizError {
    * authentication errors.
    */
   readonly code: string | undefined;
+  /**
+   * When a request to the AT failed (issuing or cancelling a document that is
+   * reported to it): `REFUSED` if the AT answered with a refusal, so nothing
+   * was registered and the request may be repeated once the cause is fixed;
+   * `UNKNOWN` if the AT's answer is not known, so the document may have been
+   * registered and must not be sent again blindly.
+   */
+  readonly atOutcome: 'REFUSED' | 'UNKNOWN' | undefined;
+  /** Code of the AT request that failed: the AT's own, or a communication code. */
+  readonly atCode: string | undefined;
+  /** The AT's message, as the AT sent it, when it refused the request. */
+  readonly atMessage: string | undefined;
   /** Every message of the response: one per field when validation fails. */
   readonly messages: string[];
   /** `X-Request-Id` of the response. Quote it when contacting FIZ support. */
@@ -52,6 +64,10 @@ export class FizApiError extends FizError {
     this.headers = init.headers;
     this.messages = messages;
     this.code = codeOf(init.body);
+    const outcome = stringField(init.body, 'atOutcome');
+    this.atOutcome = outcome === 'REFUSED' || outcome === 'UNKNOWN' ? outcome : undefined;
+    this.atCode = stringField(init.body, 'atCode');
+    this.atMessage = stringField(init.body, 'atMessage');
     this.requestId = init.headers.get('x-request-id') ?? undefined;
     this.idempotencyKey = init.idempotencyKey;
   }
@@ -139,7 +155,11 @@ function messagesOf(body: unknown): string[] {
 }
 
 function codeOf(body: unknown): string | undefined {
+  return stringField(body, 'code');
+}
+
+function stringField(body: unknown, name: string): string | undefined {
   if (!body || typeof body !== 'object') return undefined;
-  const code = (body as { code?: unknown }).code;
-  return typeof code === 'string' && code ? code : undefined;
+  const value = (body as Record<string, unknown>)[name];
+  return typeof value === 'string' && value ? value : undefined;
 }

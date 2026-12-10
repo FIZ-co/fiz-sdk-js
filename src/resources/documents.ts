@@ -103,3 +103,68 @@ export class TransportDocuments extends Resource {
     return this.client.download(requireUrl(file.url, id), options);
   }
 }
+
+type WorkingDocumentListQuery = QueryParams<'WorkingDocumentsController_findAll'>;
+
+/**
+ * Working documents: table checks (CM, consulta de mesa), the bill shown to
+ * the customer to check before the invoice. Created as drafts (no fiscal
+ * effect); issuing numbers the document and reports it to the AT. A table
+ * check is not an invoice: when the customer pays, issue the invoice with
+ * `invoices.create` and `invoices.issue`.
+ */
+export class WorkingDocuments extends Resource {
+  /** Creates a draft. Not reported to the AT until `issue`. */
+  create(body: RequestBody<'WorkingDocumentsController_create'>, options?: RequestOptions) {
+    return this.client.call('WorkingDocumentsController_create', { body }, options);
+  }
+
+  list(query?: WorkingDocumentListQuery, options?: RequestOptions) {
+    return this.client.call('WorkingDocumentsController_findAll', { query }, options);
+  }
+
+  listAll(query: ListAllQuery<WorkingDocumentListQuery> = {}, options?: RequestOptions) {
+    return paginateByOffset((page: WorkingDocumentListQuery) => this.list(page, options), query);
+  }
+
+  retrieve(id: string, options?: RequestOptions) {
+    return this.client.call('WorkingDocumentsController_findOne', { path: { id } }, options);
+  }
+
+  /**
+   * Issues a draft: numbers it, adds the ATCUD and QR code and reports it to
+   * the AT. **Fiscal and irreversible** (with a production key).
+   *
+   * When the AT is not reached cleanly the API answers 502
+   * (`AT_WORKING_DOCUMENT_SYNC_FAILED`): with `atOutcome` `REFUSED` the AT
+   * refused it and the document is still a draft, so fix the cause
+   * (`atCode`, `atMessage`) and call `issue` again; with `atOutcome`
+   * `UNKNOWN`, or none, the AT may have registered it, so do not issue again
+   * and contact FIZ support with the error's `requestId`. A series busy with
+   * another issue answers 429 (`RESOURCE_LOCKED`): nothing was issued, call
+   * `issue` again. Either retry needs a new Idempotency-Key, which every call
+   * gets unless you pass your own `idempotencyKey`.
+   */
+  issue(id: string, options?: RequestOptions) {
+    return this.client.call('WorkingDocumentsController_issue', { path: { id } }, options);
+  }
+
+  /** Cancels an issued document and reports it to the AT. **Fiscal and irreversible.** */
+  cancel(id: string, options?: RequestOptions) {
+    return this.client.call('WorkingDocumentsController_cancel', { path: { id } }, options);
+  }
+
+  /** Link to the document's PDF (A4). Use `downloadPdf` for the bytes. */
+  pdf(id: string, query?: QueryParams<'WorkingDocumentsController_getPdf'>, options?: RequestOptions) {
+    return this.client.call('WorkingDocumentsController_getPdf', { path: { id }, query }, options);
+  }
+
+  async downloadPdf(
+    id: string,
+    query?: QueryParams<'WorkingDocumentsController_getPdf'>,
+    options?: RequestOptions,
+  ): Promise<ArrayBuffer> {
+    const file = await this.pdf(id, query, options);
+    return this.client.download(requireUrl(file.url, id), options);
+  }
+}
