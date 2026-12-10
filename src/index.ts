@@ -2,7 +2,7 @@ import { FizClient, type CallArgs, type FizOptions } from './client.js';
 import type { OperationId } from './generated/operations.js';
 import { Bank, Company as CompanyResource, Exports, Expenses, Vat } from './resources/account.js';
 import { Customers, Items, Series, Templates } from './resources/catalog.js';
-import { Proposals, TransportDocuments } from './resources/documents.js';
+import { Proposals, TransportDocuments, WorkingDocuments } from './resources/documents.js';
 import { CreditNotes, Invoices, RecurringInvoices } from './resources/invoices.js';
 import type { RequestOptions, ResponseBody, Schemas } from './types.js';
 
@@ -20,6 +20,7 @@ export class Fiz {
   readonly recurringInvoices: RecurringInvoices;
   readonly proposals: Proposals;
   readonly transportDocuments: TransportDocuments;
+  readonly workingDocuments: WorkingDocuments;
   readonly customers: Customers;
   readonly items: Items;
   readonly series: Series;
@@ -38,6 +39,7 @@ export class Fiz {
     this.recurringInvoices = new RecurringInvoices(this.client);
     this.proposals = new Proposals(this.client);
     this.transportDocuments = new TransportDocuments(this.client);
+    this.workingDocuments = new WorkingDocuments(this.client);
     this.customers = new Customers(this.client);
     this.items = new Items(this.client);
     this.series = new Series(this.client);

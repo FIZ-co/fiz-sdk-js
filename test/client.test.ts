@@ -229,6 +229,39 @@ describe('errors', () => {
     expect((error as FizApiError).idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('carries the AT outcome of a failed issue, and does not repeat it', async () => {
+    const { fiz, requests } = mockFiz([
+      {
+        status: 502,
+        body: {
+          statusCode: 502,
+          message: 'The AT refused the document',
+          code: 'AT_WORKING_DOCUMENT_SYNC_FAILED',
+          atOutcome: 'REFUSED',
+          atCode: '-3',
+          atMessage: 'Documento inválido',
+        },
+      },
+    ]);
+    const error = await fiz.workingDocuments.issue('wd1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FizServerError);
+    expect(error).toMatchObject({
+      code: 'AT_WORKING_DOCUMENT_SYNC_FAILED',
+      atOutcome: 'REFUSED',
+      atCode: '-3',
+      atMessage: 'Documento inválido',
+    });
+    expect(requests).toHaveLength(1);
+  });
+
+  it('leaves the AT fields empty when the body has none, or an outcome it does not know', async () => {
+    const { fiz } = mockFiz([{ status: 502, body: { statusCode: 502, message: 'x', atOutcome: 'MAYBE' } }]);
+    const error = (await fiz.workingDocuments.issue('wd1').catch((e: unknown) => e)) as FizApiError;
+    expect(error.atOutcome).toBeUndefined();
+    expect(error.atCode).toBeUndefined();
+    expect(error.atMessage).toBeUndefined();
+  });
+
   it('maps 401 and 5xx', async () => {
     const { fiz } = mockFiz([
       { status: 401, body: { statusCode: 401, message: 'API key is missing' } },

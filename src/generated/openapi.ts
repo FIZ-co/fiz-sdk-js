@@ -445,6 +445,114 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/working-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List working documents
+         * @description Returns working documents with pagination and filters. By default, returns 20 records starting at offset 0.
+         */
+        get: operations["WorkingDocumentsController_findAll"];
+        put?: never;
+        /**
+         * Create working document
+         * @description Creates a working document as a draft. A draft has no number and no fiscal effect and is not reported to the AT; issue it with POST /working-documents/{id}/issue.
+         *
+         *     A table check (CM, consulta de mesa) is the document that shows the customer the bill to check before the invoice. It is a working document (documento de conferência, Decree-Law 28/2019): it must be issued by certified software, with an ATCUD and a QR code, and reported to the AT. This applies to any bill shown to the customer to check, on paper or on a screen. A table check is not an invoice: when the customer pays, issue the invoice (simplified invoice or invoice-receipt) with POST /invoices.
+         */
+        post: operations["WorkingDocumentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/working-documents/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue working document
+         * @description Issues a draft: numbers it in the series, signs it, generates the ATCUD and the QR code and reports it to the AT, all in the same request. The response carries number, atcud, shortHash and qrCode, the data to print when the document is shown to the customer. If registering it with the AT fails, issuing answers 502 (code AT_WORKING_DOCUMENT_SYNC_FAILED) with atOutcome. With atOutcome REFUSED the AT itself refused the document (the reason is in atCode and atMessage): it stays a draft and, once the cause is fixed, you can issue it again with a new Idempotency-Key. With atOutcome UNKNOWN, or without atOutcome (another 5xx error, a request left without a response), the outcome at the AT is unknown, even if an atCode comes back: the AT may have registered the document although it is still DRAFT in FIZ, and issuing again would register it once more under another number. In that case do not issue again; contact FIZ support with the response's X-Request-Id.
+         *
+         *     Requires the company to be connected to the AT with automatic reporting on: a company that reports through the monthly SAF-T cannot issue working documents. The first time a document type is issued in a series, FIZ registers that series with the AT. If the series chosen at creation is no longer active, issuing is refused (400) before reaching the AT. Two issues in the same series do not run at once: while one runs, the other gets 429; repeat it with a new Idempotency-Key. One series per till or terminal avoids the wait. Not available with a test (sandbox) key.
+         */
+        post: operations["WorkingDocumentsController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/working-documents/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel working document
+         * @description Cancels an issued document and reports the cancellation to the AT. The document becomes CANCELED. Only issued (ISSUED) documents can be cancelled; a draft has no fiscal effect while it is not issued. Not available with a test (sandbox) key.
+         */
+        post: operations["WorkingDocumentsController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/working-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get working document
+         * @description Returns one working document by its identifier.
+         */
+        get: operations["WorkingDocumentsController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/working-documents/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download working document PDF
+         * @description Generates the PDF (A4) of a working document and returns the download link. An issued document carries the ATCUD, the QR code, the certified-software line and "Este documento não serve de fatura" (this document is not an invoice). A draft's PDF has no fiscal identification.
+         */
+        get: operations["WorkingDocumentsController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customers": {
         parameters: {
             query?: never;
@@ -919,7 +1027,7 @@ export type components = {
              */
             unitPrice?: number;
             /**
-             * @description Unit price including VAT for this line (optional), instead of unitPrice. Converted to the price before VAT at the item's VAT rate, without rounding, so the VAT-inclusive total matches to the cent. Like unitPrice, it applies to this document only. Cannot be combined with an amount discount (discountType=AMOUNT), which is before VAT: use a percentage discount.
+             * @description Unit price including VAT for this line (optional), instead of unitPrice. Converted to the price before VAT at the line's VAT rate (the item's, or the one vatRate/vatTerritory state), without rounding, so the VAT-inclusive total matches to the cent. Like unitPrice, it applies to this document only. Cannot be combined with an amount discount (discountType=AMOUNT), which is before VAT: use a percentage discount.
              * @example 3.47
              */
             unitPriceWithVat?: number;
@@ -949,6 +1057,23 @@ export type components = {
              * @example 25
              */
             withholdingTaxPercent?: number;
+            /**
+             * @description This line's VAT category (optional): replaces the item's on this document only; the catalogue item is not changed. If omitted, the line follows the item. The rate (taxRate) is derived from the category and the territory. With EXEMPT, send vatExemptionReason. Not available on OSS items (ossCountry). On a line with automatic VAT, the category given makes this line manual.
+             * @example EXEMPT
+             * @enum {string}
+             */
+            vatRate?: "EXEMPT" | "INTERMEDIATE" | "NORMAL" | "REDUCED";
+            /**
+             * @description This line's VAT exemption reason (code M01 to M99), only with vatRate=EXEMPT. Required when the line becomes exempt and the item has no reason of its own. Example: M01 for expenses paid in the name and on behalf of the client (art. 16(6)(c) CIVA). Takes the codes FIZ offers for the document's customer and the item's type; any other code (e.g. M16 to a Portuguese customer, reverse charge to a customer without a NIF) is refused with 400 before the document is saved.
+             * @example M01
+             */
+            vatExemptionReason?: string;
+            /**
+             * @description This line's VAT territory (optional): CONTINENTAL, MADEIRA or AZORES. Bills the line at that territory's rate, on this document only. If omitted, the line follows the item's territory.
+             * @example MADEIRA
+             * @enum {string}
+             */
+            vatTerritory?: "CONTINENTAL" | "MADEIRA" | "AZORES";
         };
         InvoiceSummaryInputDto: {
             /**
@@ -1061,13 +1186,20 @@ export type components = {
              */
             notes?: string;
             /**
-             * @description List of invoice items
+             * @description List of invoice items. Each line references a catalogue item; price, discount, withholding and VAT can be set per line, for this document only. The example combines a taxed service and expenses paid on the client's behalf, exempt under M01.
              * @example [
              *       {
              *         "id": "68483e978073231c3947077c",
              *         "quantity": 1,
              *         "discountType": "PERCENT",
              *         "discountPercent": 10
+             *       },
+             *       {
+             *         "id": "68483e978073231c3947077d",
+             *         "quantity": 1,
+             *         "unitPrice": 35,
+             *         "vatRate": "EXEMPT",
+             *         "vatExemptionReason": "M01"
              *       }
              *     ]
              */
@@ -1329,6 +1461,11 @@ export type components = {
              * @example 3
              */
             noteChangeTo?: number | null;
+            /**
+             * @description Only on credit/debit note lines: the `id` of the corrected invoice line this line changes. Absent on older notes and on notes created without naming the line.
+             * @example 6900afc7e9a04d2adc897c70
+             */
+            noteParentItemId?: string | null;
         };
         InvoiceScheduleAutoSendEmailsResponseDto: {
             /** @example true */
@@ -1594,13 +1731,20 @@ export type components = {
              */
             notes?: string;
             /**
-             * @description List of invoice items
+             * @description List of invoice items. Each line references a catalogue item; price, discount, withholding and VAT can be set per line, for this document only. The example combines a taxed service and expenses paid on the client's behalf, exempt under M01.
              * @example [
              *       {
              *         "id": "68483e978073231c3947077c",
              *         "quantity": 1,
              *         "discountType": "PERCENT",
              *         "discountPercent": 10
+             *       },
+             *       {
+             *         "id": "68483e978073231c3947077d",
+             *         "quantity": 1,
+             *         "unitPrice": 35,
+             *         "vatRate": "EXEMPT",
+             *         "vatExemptionReason": "M01"
              *       }
              *     ]
              */
@@ -1706,12 +1850,17 @@ export type components = {
         };
         CreditNoteItemDto: {
             /**
-             * @description Identifier of the item on the invoice line to correct (the invoice’s `items[].ref`). Each invoice line may appear only once. Advance deduction lines (`kind` ADVANCE_DEDUCTION) are never listed: on an item with a deduction, the note credits at most the item’s amount net of its deductions.
+             * @description Identifier of the item on the invoice line to correct (the invoice’s `items[].ref`). Required without `lineId`. Each invoice line may appear only once. Advance deduction lines (`kind` ADVANCE_DEDUCTION) are never listed: on an item with a deduction, the note credits at most the item’s amount net of its deductions.
              * @example 68483e978073231c3947077c
              */
-            itemId: string;
+            itemId?: string;
             /**
-             * @description VAT rate of the line (e.g. 23). Only needed when the same item appears on the invoice on more than one line at different rates.
+             * @description Identifier of the invoice line to correct (the invoice’s `items[].id`). Needed when the invoice has more than one line of the same item at the same VAT rate (with different discounts, for example); `itemId` and `taxRate` may then be left out, and must match the line when given.
+             * @example 6900afc7e9a04d2adc897c70
+             */
+            lineId?: string;
+            /**
+             * @description VAT rate of the line (e.g. 23). Only needed when the same item appears on the invoice on more than one line at different rates and the line is not named by `lineId`. A line with no rate stored (some imported invoices) is named without taxRate.
              * @example 23
              */
             taxRate?: number;
@@ -1750,7 +1899,7 @@ export type components = {
              */
             issue?: boolean;
             /**
-             * @description Partial credit note: the invoice lines to correct and, on each, the returned quantity (`quantity`) or the new unit price (`unitPrice`). Lines not listed stay as they are. Quantities and prices start from the line as it stands after the credit/debit notes already issued on this invoice. If omitted, the note reverses the invoice in full.
+             * @description Partial credit note: the invoice lines to correct and, on each, the returned quantity (`quantity`) or the new unit price (`unitPrice`). Lines not listed stay as they are. Quantities and prices start from the line as it stands after the credit/debit notes already issued on this invoice. Each line is named by its item (`itemId`) or by the line itself (`lineId`). A partial note is refused on a line that an earlier note may have changed without saying which of the lines it changed (for example, notes raised in the app on lines without a catalogue item), because what is left on the line cannot be computed. If omitted, the note reverses the invoice in full.
              * @example [
              *       {
              *         "itemId": "68483e978073231c3947077c",
@@ -2691,6 +2840,69 @@ export type components = {
             /**
              * @description PDF download URL
              * @example https://example.com/proposals/PF-FIZ2026-1.pdf
+             */
+            url: string | null;
+        };
+        CreateWorkingDocumentDto: {
+            /**
+             * @description Working document type. CM: table check (consulta de mesa: the bill shown to the customer before the invoice, in a restaurant).
+             * @example CM
+             * @enum {string}
+             */
+            documentType: "CM";
+            /**
+             * @description Customer identifier (optional). Without a customer, the document is issued to a final consumer, the usual case for a table check.
+             * @example 6863b1513117c5892ff55296
+             */
+            customerId?: string;
+            /**
+             * @description Series identifier (optional). Use the "id" returned by GET /series; a till or terminal usually has its own. The first time a document type is issued in a series, FIZ registers that series with the AT for that type. If omitted, the company's automatic series is used (not the default invoice series). A manual series (managementMode MANUAL in GET /series) needs a FIZ plan with custom series; without it, issuing is refused (403, SUBSCRIPTION_CUSTOM_SERIES_NOT_AVAILABLE).
+             * @example 68483b3fa19e44171e3d0808
+             */
+            seriesId?: string;
+            /**
+             * @description Activity code (CAE) (optional). When it has 5 digits, it is reported to the AT with the document.
+             * @example 56101
+             */
+            cae?: string;
+            /**
+             * @description Document notes (optional), for example the table
+             * @example Mesa 7
+             */
+            notes?: string;
+            /**
+             * @description Document lines, as on an invoice
+             * @example [
+             *       {
+             *         "id": "68483e978073231c3947077c",
+             *         "quantity": 2
+             *       }
+             *     ]
+             */
+            items: components["schemas"]["InvoiceItemDto"][];
+            /**
+             * @description Summary with a global discount (optional)
+             * @example {
+             *       "globalDiscountType": "PERCENT",
+             *       "globalDiscountPercent": 10
+             *     }
+             */
+            summary?: components["schemas"]["InvoiceSummaryInputDto"];
+        };
+        DownloadWorkingDocumentPdfResponseDto: {
+            /**
+             * @description PDF file ID
+             * @example 68483b3fa19e44171e3d0808
+             */
+            id: string;
+            /**
+             * @description PDF file name
+             * @example CM-FIZ2026-12.pdf
+             */
+            name: string | null;
+            /**
+             * @description PDF download URL
+             * @example https://example.com/working-documents/CM-FIZ2026-12.pdf
              */
             url: string | null;
         };
@@ -4261,6 +4473,18 @@ export type components = {
              */
             error?: string;
             /**
+             * @description Code of the AT request that failed (for example when issuing or cancelling a working document): the AT's, or a communication code such as COMMUNICATION_ERROR. It does not by itself mean the AT answered; see atOutcome.
+             * @example -3
+             */
+            atCode?: string;
+            /** @description The AT's message, as the AT sent it, when the AT refused the request. */
+            atMessage?: string;
+            /**
+             * @description When a request to the AT fails: REFUSED if the AT itself answered with a refusal (nothing was registered; you may repeat the request once the cause is fixed); UNKNOWN if there was no answer from the AT, and the AT may have accepted the request. Without atOutcome, treat the outcome as unknown.
+             * @enum {string}
+             */
+            atOutcome?: "REFUSED" | "UNKNOWN";
+            /**
              * Format: date-time
              * @description When the error happened. Present when the error comes from the invoicing system.
              */
@@ -4509,6 +4733,8 @@ export type components = {
                 noteChangeFrom: number | null;
                 /** @description With noteChangeKind: the quantity or unit price of the invoice line after this note. */
                 noteChangeTo: number | null;
+                /** @description Only on credit/debit note lines: the `id` of the corrected invoice line this line changes. Absent on older notes and on notes created without naming the line. */
+                noteParentItemId: string | null;
                 meta: {
                     quantity: number | null;
                     amountWithoutTax: number | null;
@@ -4759,6 +4985,147 @@ export type components = {
                     vatExemptionReason: string | null;
                 } | null;
             }[] | null;
+        };
+        WorkingDocumentResponseDto: {
+            /** @example 6900afc7e9a04d2adc897c68 */
+            id: string;
+            /**
+             * @description Working document type. CM: table check (consulta de mesa).
+             * @example CM
+             * @enum {string}
+             */
+            documentType: "CM";
+            /**
+             * @description Document number, assigned on issue (e.g. CM FIZ2026/12). On a draft, a provisional number (CM DRAFT/XX).
+             * @example CM FIZ2026/12
+             */
+            number: string | null;
+            /**
+             * @description DRAFT (no fiscal effect), ISSUED (issued and reported to the AT) or CANCELED (cancelled and reported to the AT).
+             * @example ISSUED
+             * @enum {string|null}
+             */
+            status: "CANCELED" | "DRAFT" | "ISSUED" | null;
+            /**
+             * @description Unique document code (ATCUD), to print on the document. Null until issued.
+             * @example JFKDL8PQ-12
+             */
+            atcud: string | null;
+            /**
+             * @description The 4 signature characters to print next to the certified-software line. Null until issued.
+             * @example Um0S
+             */
+            shortHash: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-09T12:00:00.000Z
+             */
+            date: string | null;
+            /** @example EUR */
+            currency: string | null;
+            /** @example Mesa 7 */
+            notes: string | null;
+            /** @example 56101 */
+            cae: string | null;
+            /** Format: date-time */
+            createdAt: string | null;
+            /**
+             * Format: date-time
+             * @description Issue date. Null on a draft.
+             */
+            issuedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Cancellation date, when cancelled.
+             */
+            canceledAt: string | null;
+            series: {
+                /** @description Series identifier (the "id" from GET /series) */
+                ref: string | null;
+                /** @example FIZ2026 */
+                name: string | null;
+                /** @description Series validation code assigned by the AT */
+                validationCode: string | null;
+            } | null;
+            /** @description Customer. Null when the document does not identify the customer (final consumer). */
+            customer: {
+                ref: string | null;
+                data: {
+                    /** @example 123456789 */
+                    taxpayerNumber: string | null;
+                    name: string | null;
+                    email: string | null;
+                    address: string | null;
+                    postalCode: string | null;
+                    /** @example PT */
+                    country: string | null;
+                    city: string | null;
+                } | null;
+            } | null;
+            summary: {
+                /** @example 30.89 */
+                amountWithoutTax: number | null;
+                /** @example 34.9 */
+                amountWithTax: number | null;
+                /** @example 30.89 */
+                amountWithoutTaxWithoutDiscount: number | null;
+                /** @example 4.01 */
+                taxAmount: number | null;
+                /** @example PERCENT */
+                globalDiscountType: string | null;
+                globalDiscountPercent: number | null;
+                globalDiscountAmount: number | null;
+                /** @example 34.9 */
+                total: number | null;
+            } | null;
+            items: {
+                /** @description Catalogue item identifier */
+                ref: string | null;
+                meta: {
+                    /** @example 2 */
+                    quantity: number | null;
+                    amountWithoutTax: number | null;
+                    amountWithTax: number | null;
+                    taxAmount: number | null;
+                    discountAmount: number | null;
+                    unitAmountWithoutTax: number | null;
+                    unitAmountWithTax: number | null;
+                } | null;
+                data: {
+                    /** @example Bitoque */
+                    name: string | null;
+                    description: string | null;
+                    /** @example 11.5 */
+                    unitPrice: number | null;
+                    /** @example UNIT */
+                    unitType: string | null;
+                    /** @example 13 */
+                    taxRate: number | null;
+                    /** @example INTERMEDIATE */
+                    vatRate: string | null;
+                    vatExemptionReason: string | null;
+                    unitDiscountType: string | null;
+                    unitDiscountPercent: number | null;
+                    unitDiscountAmount: number | null;
+                } | null;
+            }[] | null;
+            /** @description The document's QR code (Portaria 195/2020), to print when the document is shown to the customer. Null until issued. */
+            qrCode: {
+                /** @description Content of the QR code, to generate it in your own system (e.g. on the receipt printer) */
+                data: string;
+                /** @description The QR code as a PNG image in a data URL (data:image/png;base64,…), with a transparent background */
+                imageData: string;
+            } | null;
+            /** @description Reporting to the AT. A working document is reported while it is issued: if the AT refuses it, issuing fails and the document stays a draft. */
+            syncWithAt: {
+                /**
+                 * @example SYNCED
+                 * @enum {string|null}
+                 */
+                status: "FAILED" | "PROCESSING" | "SYNCED" | null;
+                atCode: string | null;
+                atMessage: string | null;
+            } | null;
         };
         BankConnectionResponseDto: {
             /** @example a1b2c3d4-0000-0000-0000-000000000000 */
@@ -5386,7 +5753,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCreditNoteResponseDto"];
                 };
             };
-            /** @description Invalid data, or the named line is not on the invoice, the quantity exceeds what is left, the price is not below the current one, or the note total exceeds what the invoice has left to credit */
+            /** @description Invalid data, or the named line is not on the invoice, the quantity exceeds what is left, the price is not below the current one, an earlier note does not say which of the lines it changed, or the note total exceeds what the invoice has left to credit */
             400: {
                 headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
@@ -6095,7 +6462,11 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            /**
+             * @description The document was sent to this address less than 60 seconds ago (EMAIL_RATE_LIMITED)
+             *
+             *     The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds.
+             */
             429: {
                 headers: {
                     /** @description Seconds to wait before repeating the request */
@@ -7318,6 +7689,529 @@ export interface operations {
             /** @description Pro forma not found */
             404: {
                 headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WorkingDocumentsController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Number of records to skip (offset) */
+                offset?: number;
+                /** @description Maximum number of records to return */
+                limit?: number;
+                /** @description Sort: date, createdAt or issuedAt, optionally followed by :asc or :desc (e.g. date:desc, newest first) */
+                sort?: string;
+                /** @description Search term (number, customer, item name, notes) */
+                search?: string;
+                /** @description Filter by document type */
+                documentType?: "CM";
+                /** @description Filter by status */
+                status?: "CANCELED" | "DRAFT" | "ISSUED";
+                /** @description Filter from this day (document date, in the company's time zone) */
+                fromDate?: string;
+                /** @description Filter up to this day, inclusive (document date, in the company's time zone) */
+                toDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of working documents */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingDocumentResponseDto"][];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WorkingDocumentsController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional idempotency key, recommended for safely retrying writes (a UUID, say). Retrying the request with the same key returns the original response instead of executing it again. At most 128 printable ASCII characters. */
+                "idempotency-key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkingDocumentDto"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingDocumentResponseDto"];
+                };
+            };
+            /** @description Invalid data, or unknown item, customer or series (code ENTITY_NOT_FOUND) */
+            400: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A request with this idempotency key is still being processed, or the outcome of the first attempt is unknown */
+            409: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The idempotency key was already used with a different request body */
+            422: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WorkingDocumentsController_issue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional idempotency key, recommended for safely retrying writes (a UUID, say). Retrying the request with the same key returns the original response instead of executing it again. At most 128 printable ASCII characters. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                /** @description Working document identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document issued and reported to the AT */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingDocumentResponseDto"];
+                };
+            };
+            /** @description The document is not a draft, the draft's series is no longer active, or the company does not have AT reporting on */
+            400: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Test (sandbox) key, or a manual series without the plan that includes it */
+            403: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Working document not found */
+            404: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A request with this idempotency key is still being processed, or the outcome of the first attempt is unknown */
+            409: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The idempotency key was already used with a different request body */
+            422: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /**
+             * @description The series is busy with another issue (RESOURCE_LOCKED, no Retry-After). Nothing was issued, but the Idempotency-Key has been used: repeat the issue with a new Idempotency-Key.
+             *
+             *     The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds.
+             */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Registering with the AT failed: atOutcome REFUSED (the AT refused; you may retry) or UNKNOWN (outcome unknown; do not retry). See the description */
+            502: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WorkingDocumentsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional idempotency key, recommended for safely retrying writes (a UUID, say). Retrying the request with the same key returns the original response instead of executing it again. At most 128 printable ASCII characters. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                /** @description Working document identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document cancelled */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingDocumentResponseDto"];
+                };
+            };
+            /** @description The document is a draft or already cancelled */
+            400: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Test (sandbox) key */
+            403: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Working document not found */
+            404: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A request with this idempotency key is still being processed, or the outcome of the first attempt is unknown */
+            409: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The idempotency key was already used with a different request body */
+            422: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The AT refused or did not answer; the document is still issued */
+            502: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WorkingDocumentsController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Working document identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document found */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingDocumentResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Working document not found */
+            404: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WorkingDocumentsController_getPdf: {
+        parameters: {
+            query?: {
+                /** @description Mark PDF as duplicate */
+                isDuplicate?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Working document identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF generated successfully */
+            200: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadWorkingDocumentPdfResponseDto"];
+                };
+            };
+            /** @description Unauthorized - API key missing or invalid */
+            401: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Working document not found */
+            404: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The OAuth connection’s request limit is reached. Nothing was executed: repeat the same request after Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before repeating the request */
+                    "Retry-After"?: number;
                     /** @description Request identifier. Quote it when contacting support about this request. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
