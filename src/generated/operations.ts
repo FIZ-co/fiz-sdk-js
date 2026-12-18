@@ -28,6 +28,11 @@ export const OPERATIONS = {
     "path": "/customers/{id}",
     "idempotent": true
   },
+  "CustomersController_findAdvances": {
+    "method": "GET",
+    "path": "/customers/{id}/advances",
+    "idempotent": false
+  },
   "CustomersController_findAll": {
     "method": "GET",
     "path": "/customers",
