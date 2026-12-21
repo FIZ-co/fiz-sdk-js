@@ -1055,7 +1055,7 @@ export type components = {
              */
             id: string;
             /**
-             * @description Item quantity
+             * @description Item quantity, from 0.001. Decimals are allowed, e.g. 0.75 for an item sold by the kilogram (KILOGRAM).
              * @example 1
              */
             quantity: number;
@@ -1739,7 +1739,7 @@ export type components = {
              */
             id?: string;
             /**
-             * @description Item quantity. Required on an item line; not sent on a deduction line.
+             * @description Item quantity, from 0.001 (decimals allowed, e.g. 0.75 for an item sold by the kilogram). Required on an item line; not sent on a deduction line.
              * @example 1
              */
             quantity?: number;
