@@ -3091,12 +3091,12 @@ export type components = {
              */
             email?: string;
             /**
-             * @description Tax number (NIF)
+             * @description Tax number. With `country` PT it is validated as a Portuguese NIF/NIPC: 9 digits with a check digit. For a foreign customer, send their `country`: the number is stored without the Portuguese check. Customer without a tax number: when creating, omit the field (999999990, the final consumer, is refused).
              * @example 303741791
              */
             taxpayerNumber?: string;
             /**
-             * @description Country code (ISO 3166-1 alpha-2)
+             * @description Country code (ISO 3166-1 alpha-2). Decides how `taxpayerNumber` is validated: with PT (the default) it is checked as a Portuguese NIF/NIPC.
              * @default PT
              * @example PT
              */
@@ -3349,16 +3349,10 @@ export type components = {
              */
             email?: string;
             /**
-             * @description Tax number (NIF)
+             * @description Tax number. With `country` PT it is validated as a Portuguese NIF/NIPC: 9 digits with a check digit. For a foreign customer, send their `country`: the number is stored without the Portuguese check. Customer without a tax number: when creating, omit the field (999999990, the final consumer, is refused).
              * @example 303741791
              */
             taxpayerNumber?: string;
-            /**
-             * @description Country code (ISO 3166-1 alpha-2)
-             * @default PT
-             * @example PT
-             */
-            country?: string;
             /**
              * @description Phone
              * @example +351912345678
@@ -3414,6 +3408,11 @@ export type components = {
              * @example https://example.com/photo.jpg
              */
             photo?: string;
+            /**
+             * @description Country code (ISO 3166-1 alpha-2). Decides how the `taxpayerNumber` sent in the same request is validated: with PT it is checked as a Portuguese NIF/NIPC. The stored number is not re-checked: when changing the country, send `taxpayerNumber` too, so it is validated against the new country. Omitted, the stored country is kept.
+             * @example PT
+             */
+            country?: string;
         };
         CreateItemDto: {
             /**
@@ -9092,7 +9091,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCustomerResponseDto"];
                 };
             };
-            /** @description Invalid data */
+            /** @description Invalid data. `code` gives the cause: `VALIDATION_INVALID_NIF` (`taxpayerNumber` is not a valid Portuguese NIF/NIPC; for a foreign customer, send their `country`), `VALIDATION_CANNOT_SET_UNKNOWN_NIF` (999999990, the final consumer: omit `taxpayerNumber`), `VALIDATION_DUPLICATE_TAXPAYER_NUMBER` (a customer with this number and country already exists: find it with GET /customers?taxpayerNumber=…&country=…; if it is not listed, repeat with isArchived=true). */
             400: {
                 headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
@@ -9394,7 +9393,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCustomerResponseDto"];
                 };
             };
-            /** @description Invalid data */
+            /** @description Invalid data. `code` gives the cause: `VALIDATION_INVALID_NIF` (`taxpayerNumber` is not a valid Portuguese NIF/NIPC; for a foreign customer, send their `country`), `VALIDATION_CANNOT_SET_UNKNOWN_NIF` (999999990, the final consumer: omit `taxpayerNumber`), `VALIDATION_DUPLICATE_TAXPAYER_NUMBER` (a customer with this number and country already exists: find it with GET /customers?taxpayerNumber=…&country=…; if it is not listed, repeat with isArchived=true). */
             400: {
                 headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
