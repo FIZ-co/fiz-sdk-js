@@ -308,7 +308,7 @@ export type paths = {
         put?: never;
         /**
          * Issue transport document
-         * @description Issues the transport document and reports it to the AT. The document becomes ISSUED and receives a document number and ATCUD. The AT communication status is returned in "syncWithAt" (PROCESSING, SYNCED or FAILED). Reporting to the AT requires the account to have AT synchronization enabled and validated credentials. The document must be issued before the loading time (movementStartTime): after it, issuing is refused with 400 and the document has to be corrected with PATCH /transport-documents/{id}. Portuguese postal codes must be in the NNNN-NNN format. Issuing is a fiscal act and cannot be undone; an issued document can only be cancelled (POST /transport-documents/{id}/cancel) before the transport starts.
+         * @description Issues the transport document and reports it to the AT. The document becomes ISSUED and receives a document number and ATCUD. The AT communication status is returned in "syncWithAt" (PROCESSING, SYNCED or FAILED). Reporting to the AT requires the account to have AT synchronization enabled and validated credentials. The document must be issued before the loading time (movementStartTime): after it, issuing is refused with 400 and the document has to be corrected with PATCH /transport-documents/{id}. Portuguese postal codes must be in the NNNN-NNN format. Issuing is a fiscal act and cannot be undone; an issued document can only be cancelled (POST /transport-documents/{id}/cancel) before the transport starts. If the series of the document is not yet registered with the AT, FIZ registers it before the document: if the AT refuses it, issuing answers 400; if the registration gets no answer from the AT, it answers 502 (or 500), both with code AT_TRANSPORT_DOCUMENT_SERIES_REGISTRATION_FAILED. In that case the document was not issued or reported to the AT: read it again and repeat the issue with a new Idempotency-Key and the expectedUpdatedAt you read.
          */
         post: operations["TransportDocumentsController_issue"];
         delete?: never;
@@ -482,9 +482,9 @@ export type paths = {
         put?: never;
         /**
          * Issue working document
-         * @description Issues a draft: numbers it in the series, signs it, generates the ATCUD and the QR code and reports it to the AT, all in the same request. The response carries number, atcud, shortHash and qrCode, the data to print when the document is shown to the customer. If registering it with the AT fails, issuing answers 502 (code AT_WORKING_DOCUMENT_SYNC_FAILED) with atOutcome. With atOutcome REFUSED the AT itself refused the document (the reason is in atCode and atMessage): it stays a draft and, once the cause is fixed, you can issue it again with a new Idempotency-Key. With atOutcome UNKNOWN, or without atOutcome (another 5xx error, a request left without a response), the outcome at the AT is unknown, even if an atCode comes back: the AT may have registered the document although it is still DRAFT in FIZ, and issuing again would register it once more under another number. In that case do not issue again; contact FIZ support with the response's X-Request-Id.
+         * @description Issues a draft: numbers it in the series, signs it, generates the ATCUD and the QR code and reports it to the AT, all in the same request. The response carries number, atcud, shortHash and qrCode, the data to print when the document is shown to the customer. If registering it with the AT fails, issuing answers 502 (code AT_WORKING_DOCUMENT_SYNC_FAILED) with atOutcome. With atOutcome REFUSED the AT itself refused the document (the reason is in atCode and atMessage): it stays a draft and, once the cause is fixed, you can issue it again with a new Idempotency-Key. With atOutcome UNKNOWN, or without atOutcome (another 5xx error than 503 DOCUMENT_OPERATION_LOCK_UNAVAILABLE or AT_WORKING_DOCUMENT_SERIES_REGISTRATION_FAILED, a request left without a response), the outcome at the AT is unknown, even if an atCode comes back: the AT may have registered the document although it is still DRAFT in FIZ, and issuing again would register it once more under another number. In that case do not issue again; contact FIZ support with the response's X-Request-Id.
          *
-         *     Requires the company to be connected to the AT with automatic reporting on: a company that reports through the monthly SAF-T cannot issue working documents. The first time a document type is issued in a series, FIZ registers that series with the AT. If the series chosen at creation is no longer active, issuing is refused (400) before reaching the AT. Two issues in the same series do not run at once: while one runs, the other gets 429; repeat it with a new Idempotency-Key. One series per till or terminal avoids the wait. Not available with a test (sandbox) key.
+         *     Requires the company to be connected to the AT with automatic reporting on: a company that reports through the monthly SAF-T cannot issue working documents. The first time a document type is issued in a series, FIZ registers that series with the AT, before the document: if the AT refuses it, issuing answers 400; if registering gets no answer from the AT, it answers 502 (or 500), both with code AT_WORKING_DOCUMENT_SERIES_REGISTRATION_FAILED, and you can issue again with a new Idempotency-Key. If the series chosen at creation is no longer active, issuing is refused (400) before reaching the AT. Two issues in the same series do not run at once: while one runs, the other gets 429; repeat it with a new Idempotency-Key. One series per till or terminal avoids the wait. Not available with a test (sandbox) key.
          */
         post: operations["WorkingDocumentsController_issue"];
         delete?: never;
@@ -7465,6 +7465,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description A temporary fault on our side while locking the document (DOCUMENT_OPERATION_LOCK_UNAVAILABLE). This request did not issue, cancel, update or delete the document, and the document was not reported to the AT; on issue, the draft may already have been updated, its customer, items and addresses created or updated, and the series registered with the AT. The Idempotency-Key has been used: read the document again and repeat later with a new Idempotency-Key (when issuing a transport document, with the expectedUpdatedAt you read; only POST /transport-documents/{id}/issue accepts this field). */
+            503: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     TransportDocumentsController_update: {
@@ -7573,6 +7584,17 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before repeating the request */
                     "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A temporary fault on our side while locking the document (DOCUMENT_OPERATION_LOCK_UNAVAILABLE). This request did not issue, cancel, update or delete the document, and the document was not reported to the AT; on issue, the draft may already have been updated, its customer, items and addresses created or updated, and the series registered with the AT. The Idempotency-Key has been used: read the document again and repeat later with a new Idempotency-Key (when issuing a transport document, with the expectedUpdatedAt you read; only POST /transport-documents/{id}/issue accepts this field). */
+            503: {
+                headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
@@ -7696,6 +7718,28 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description The series registration with the AT got no answer (AT_TRANSPORT_DOCUMENT_SERIES_REGISTRATION_FAILED; also 500): the document was not issued or reported to the AT. Read it again and repeat the issue with a new Idempotency-Key and the expectedUpdatedAt you read. */
+            502: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A temporary fault on our side while locking the document (DOCUMENT_OPERATION_LOCK_UNAVAILABLE). This request did not issue, cancel, update or delete the document, and the document was not reported to the AT; on issue, the draft may already have been updated, its customer, items and addresses created or updated, and the series registered with the AT. The Idempotency-Key has been used: read the document again and repeat later with a new Idempotency-Key (when issuing a transport document, with the expectedUpdatedAt you read; only POST /transport-documents/{id}/issue accepts this field). */
+            503: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     TransportDocumentsController_cancel: {
@@ -7799,6 +7843,17 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before repeating the request */
                     "Retry-After"?: number;
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A temporary fault on our side while locking the document (DOCUMENT_OPERATION_LOCK_UNAVAILABLE). This request did not issue, cancel, update or delete the document, and the document was not reported to the AT; on issue, the draft may already have been updated, its customer, items and addresses created or updated, and the series registered with the AT. The Idempotency-Key has been used: read the document again and repeat later with a new Idempotency-Key (when issuing a transport document, with the expectedUpdatedAt you read; only POST /transport-documents/{id}/issue accepts this field). */
+            503: {
+                headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
@@ -8656,8 +8711,19 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Registering with the AT failed: atOutcome REFUSED (the AT refused; you may retry) or UNKNOWN (outcome unknown; do not retry). See the description */
+            /** @description Registering with the AT failed: AT_WORKING_DOCUMENT_SYNC_FAILED with atOutcome REFUSED (the AT refused; you may retry) or UNKNOWN (outcome unknown; do not retry); or AT_WORKING_DOCUMENT_SERIES_REGISTRATION_FAILED, without atOutcome (the series registration got no answer, also 500: the document was not issued; repeat with a new Idempotency-Key). See the description */
             502: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A temporary fault on our side while locking the document (DOCUMENT_OPERATION_LOCK_UNAVAILABLE). This request did not issue, cancel, update or delete the document, and the document was not reported to the AT; on issue, the draft may already have been updated, its customer, items and addresses created or updated, and the series registered with the AT. The Idempotency-Key has been used: read the document again and repeat later with a new Idempotency-Key (when issuing a transport document, with the expectedUpdatedAt you read; only POST /transport-documents/{id}/issue accepts this field). */
+            503: {
                 headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
                     "X-Request-Id"?: string;
@@ -8782,6 +8848,17 @@ export interface operations {
             };
             /** @description The AT refused or did not answer; the document is still issued */
             502: {
+                headers: {
+                    /** @description Request identifier. Quote it when contacting support about this request. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A temporary fault on our side while locking the document (DOCUMENT_OPERATION_LOCK_UNAVAILABLE). This request did not issue, cancel, update or delete the document, and the document was not reported to the AT; on issue, the draft may already have been updated, its customer, items and addresses created or updated, and the series registered with the AT. The Idempotency-Key has been used: read the document again and repeat later with a new Idempotency-Key (when issuing a transport document, with the expectedUpdatedAt you read; only POST /transport-documents/{id}/issue accepts this field). */
+            503: {
                 headers: {
                     /** @description Request identifier. Quote it when contacting support about this request. */
                     "X-Request-Id"?: string;
