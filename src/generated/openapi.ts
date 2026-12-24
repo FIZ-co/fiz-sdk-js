@@ -1658,6 +1658,24 @@ export type components = {
              * @example 2026-09-05T11:57:59.008Z
              */
             updatedAt: string | null;
+            /** @description The currency the document was issued in for the customer, when it is not the euro (USD, GBP, …). The euro stays the fiscal currency: currency, summary, the lines and the payments are always in euros; this block carries the document’s currency, the total in it and the exchange rate. Absent on a document in euros. */
+            documentCurrency?: {
+                /**
+                 * @description ISO 4217 code of the document’s currency.
+                 * @example USD
+                 */
+                currency: string;
+                /**
+                 * @description The document total in that currency: what the customer pays; on a receipt, the amount of the payment it records.
+                 * @example 108.12
+                 */
+                total: number | null;
+                /**
+                 * @description Units of the currency per 1 EUR. Fixed at issue; on a draft, the current rate.
+                 * @example 1.0812
+                 */
+                exchangeRate: number | null;
+            };
         };
         UpdateScheduledInvoiceDto: {
             /**
@@ -2121,6 +2139,24 @@ export type components = {
             items: components["schemas"]["InvoiceItemResponseDto"][] | null;
             /** @description Document summary */
             summary: components["schemas"]["InvoiceSummaryDto"] | (never | null);
+            /** @description The currency the document was issued in for the customer, when it is not the euro (USD, GBP, …). The euro stays the fiscal currency: currency, summary, the lines and the payments are always in euros; this block carries the document’s currency, the total in it and the exchange rate. Absent on a document in euros. */
+            documentCurrency?: {
+                /**
+                 * @description ISO 4217 code of the document’s currency.
+                 * @example USD
+                 */
+                currency: string;
+                /**
+                 * @description The document total in that currency: what the customer pays; on a receipt, the amount of the payment it records.
+                 * @example 108.12
+                 */
+                total: number | null;
+                /**
+                 * @description Units of the currency per 1 EUR. Fixed at issue; on a draft, the current rate.
+                 * @example 1.0812
+                 */
+                exchangeRate: number | null;
+            };
         };
         UpdateInvoiceDto: {
             /**
@@ -2308,7 +2344,7 @@ export type components = {
              */
             date: string;
             /**
-             * @description Amount paid (optional). When omitted, the full outstanding balance is settled. Minimum 0.01, at most two decimal places.
+             * @description Amount paid in euros (optional), also on a document issued in another currency (documentCurrency). When omitted, the full outstanding balance is settled. Minimum 0.01, at most two decimal places.
              * @example 123.45
              */
             amount?: number;
@@ -3219,6 +3255,11 @@ export type components = {
              */
             country: string | null;
             /**
+             * @description The currency the FIZ app issues invoices to this customer in by default (EUR, USD, GBP, …), or empty when none is set. Documents created through the API are always in euros.
+             * @example USD
+             */
+            currency: string | null;
+            /**
              * @description Phone
              * @example +351912345678
              */
@@ -3567,6 +3608,21 @@ export type components = {
              * @example 1845
              */
             unitPriceWithVat: number | null;
+            /**
+             * @description The currency the item is priced in: EUR, or another currency (USD, GBP, …) set in the FIZ app. unitPrice and unitPriceWithVat are always in euros; the price in that currency is in currencyUnitPrice.
+             * @example EUR
+             */
+            currency: string | null;
+            /**
+             * @description Unit price before VAT in the item's currency (currency). Empty on an item in euros. Can only be changed in the FIZ app.
+             * @example 1650
+             */
+            currencyUnitPrice: number | null;
+            /**
+             * @description The day (YYYY-MM-DD) of the ECB rate unitPrice was converted from currencyUnitPrice at. Empty on an item in euros.
+             * @example 2026-12-11
+             */
+            unitPriceRateDate: string | null;
             /**
              * @description Unit type
              * @example UNIT
@@ -4760,7 +4816,10 @@ export type components = {
              * @example 2025-11-30T10:41:53.097Z
              */
             dueDate: string | null;
-            /** @example EUR */
+            /**
+             * @description The currency of the document’s amounts: always EUR, the fiscal currency. A document issued to the customer in another currency names it in documentCurrency.
+             * @example EUR
+             */
             currency: string | null;
             /**
              * @description The invoice that spawned this document. Populated on receipts, credit notes and debit notes; null on an invoice.
@@ -4844,6 +4903,24 @@ export type components = {
                     expiryDate: string | null;
                 } | null;
             } | null;
+            /** @description The currency the document was issued in for the customer, when it is not the euro (USD, GBP, …). The euro stays the fiscal currency: currency, summary, the lines and the payments are always in euros; this block carries the document’s currency, the total in it and the exchange rate. Absent on a document in euros. */
+            documentCurrency?: {
+                /**
+                 * @description ISO 4217 code of the document’s currency.
+                 * @example USD
+                 */
+                currency: string;
+                /**
+                 * @description The document total in that currency: what the customer pays; on a receipt, the amount of the payment it records.
+                 * @example 108.12
+                 */
+                total: number | null;
+                /**
+                 * @description Units of the currency per 1 EUR. Fixed at issue; on a draft, the current rate.
+                 * @example 1.0812
+                 */
+                exchangeRate: number | null;
+            };
         };
         InvoiceResponseDto: {
             /** @example 68483e978073231c3947077c */
@@ -4877,7 +4954,10 @@ export type components = {
              * @example 2025-11-30T10:41:53.097Z
              */
             dueDate: string | null;
-            /** @example EUR */
+            /**
+             * @description The currency of the document’s amounts: always EUR, the fiscal currency. A document issued to the customer in another currency names it in documentCurrency.
+             * @example EUR
+             */
             currency: string | null;
             description: string | null;
             notes: string | null;
@@ -5093,6 +5173,24 @@ export type components = {
                     country: string | null;
                 } | null;
             } | null;
+            /** @description The currency the document was issued in for the customer, when it is not the euro (USD, GBP, …). The euro stays the fiscal currency: currency, summary, the lines and the payments are always in euros; this block carries the document’s currency, the total in it and the exchange rate. Absent on a document in euros. */
+            documentCurrency?: {
+                /**
+                 * @description ISO 4217 code of the document’s currency.
+                 * @example USD
+                 */
+                currency: string;
+                /**
+                 * @description The document total in that currency: what the customer pays; on a receipt, the amount of the payment it records.
+                 * @example 108.12
+                 */
+                total: number | null;
+                /**
+                 * @description Units of the currency per 1 EUR. Fixed at issue; on a draft, the current rate.
+                 * @example 1.0812
+                 */
+                exchangeRate: number | null;
+            };
         };
         TransportDocumentResponseDto: {
             /** @example 6900afc7e9a04d2adc897c68 */
@@ -5864,7 +5962,7 @@ export interface operations {
                 fromDate?: string;
                 /** @description Filter up to this date (ISO 8601 with timezone) */
                 toDate?: string;
-                /** @description Filter by currency */
+                /** @description Filter by the currency the document was issued in: EUR, or the one in documentCurrency.currency (USD, GBP, …) */
                 currency?: string;
                 /** @description Filter by description */
                 description?: string;
@@ -9757,7 +9855,7 @@ export interface operations {
                 limit?: number;
                 /** @description Sort field and order (e.g. name:asc, unitPrice:desc) */
                 sort?: string;
-                /** @description Global search term */
+                /** @description Global search term (name, code, barcode) */
                 search?: string;
                 /** @description Filter by name */
                 name?: string;
